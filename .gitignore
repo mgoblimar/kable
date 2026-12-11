@@ -1,0 +1,10 @@
+data_private/
+.venv/
+__pycache__/
+*.tgz
+.env
+node_modules/
+scoring/*.jsonl
+.pytest_cache/
+scoring/*.log
+STATUS.md

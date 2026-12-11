@@ -1,0 +1,17 @@
+{
+  "test": {
+    "rows": 214,
+    "owners": 127,
+    "sha256": "fa2d4ce7c705bc822bc1ff60609c828480c4353ff2ef4d4f2642059da7d0dfdb"
+  },
+  "dev": {
+    "rows": 39,
+    "owners": 25,
+    "sha256": "1c51ac2ae5f1e91cba165032860178fbf027556e64304cb0568abbc93d1f4c27"
+  },
+  "train": {
+    "rows": 224,
+    "owners": 148,
+    "sha256": "c81aae4a839ff29e917e5175e7d4d1bb68f282afef546f721f80cb8308b24e40"
+  }
+}
