@@ -6,6 +6,7 @@ First unpack the AutoScientist download (a zstd tar, despite its .tgz name) into
     modal run tools/release_model.py::kaggle        # Kaggle, Modal secret "kaggle" (KAGGLE_API_TOKEN)
     modal run tools/release_model.py::check         # read-only: visibility and files on both
     modal run tools/release_model.py::make_public   # only after the owner has said to
+    modal run tools/release_model.py::card          # push an edited model card to both
 
 Uploads are private; make_public is for the owner to run once they have checked both pages. The keys stay inside Modal: this script never reads, prints or stores them.
 """
@@ -154,18 +155,50 @@ def make_public_remote() -> str:
     api, repo = hf_api()
     api.update_repo_settings(repo, private=False, repo_type="model")
     owner = kaggle_owner()
-    folder = Path("/tmp/kable-meta")
-    kaggle_is_private(owner)                       # leaves the current model-metadata.json in folder
-    meta = {**json.loads((folder / "model-metadata.json").read_text(encoding="utf-8")), "isPrivate": False}
-    (folder / "model-metadata.json").write_text(json.dumps(meta), encoding="utf-8")
-    out = run_kaggle(["models", "update", "-p", str(folder)])
+    out = kaggle_update_page(owner, isPrivate=False)
     return (f"HF {repo}: private={api.model_info(repo).private}\n"
             f"Kaggle {owner}/{KAGGLE_MODEL}: private={kaggle_is_private(owner)} ({out.strip()[-200:]})")
+
+
+def kaggle_update_page(owner: str, **changes: object) -> str:
+    """Change fields of the Kaggle model page (isPrivate, description, ...) and keep the others as they are."""
+    folder = Path("/tmp/kable-meta")
+    if kaggle_is_private(owner) is None:                     # also leaves the current model-metadata.json in folder
+        raise RuntimeError(f"{owner}/{KAGGLE_MODEL} does not exist")
+    meta = {**json.loads((folder / "model-metadata.json").read_text(encoding="utf-8")), **changes}
+    (folder / "model-metadata.json").write_text(json.dumps(meta), encoding="utf-8")
+    out = run_kaggle(["models", "update", "-p", str(folder)])
+    if "error" in out.lower():
+        raise RuntimeError(f"kaggle models update failed: {out[-800:]}")
+    return out
+
+
+@app.function(image=image, secrets=[modal.Secret.from_name(HF_SECRET), modal.Secret.from_name("kaggle")],
+              timeout=30 * 60)
+def card_remote(files: dict[str, bytes], description: str) -> str:
+    """Publish a corrected card: README.md on Hugging Face, the page text and a new file version on Kaggle."""
+    import kagglehub
+
+    api, repo = hf_api()
+    api.upload_file(path_or_fileobj=files["README.md"], path_in_repo="README.md", repo_id=repo, repo_type="model",
+                    commit_message="Corrected model card")
+    owner = kaggle_owner()
+    kaggle_update_page(owner, description=description)
+    kagglehub.model_upload(f"{owner}/{KAGGLE_MODEL}/{KAGGLE_VARIATION}", str(write_folder(files, Path("/tmp/kable"))),
+                           license_name=LICENCE, version_notes="Corrected model card")
+    return f"HF {repo}: README.md updated\nKaggle {owner}/{KAGGLE_MODEL}: description and files updated"
 
 
 @app.local_entrypoint()
 def make_public() -> None:
     print(make_public_remote.remote())
+
+
+@app.local_entrypoint()
+def card() -> None:
+    """After editing release/MODEL_CARD.md on an already published model."""
+    files = local_files()
+    print(card_remote.remote(files, without_front_matter(files["README.md"].decode())))
 
 
 def local_files() -> dict[str, bytes]:
