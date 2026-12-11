@@ -75,6 +75,7 @@ disagrees with the code and the rules' answer doesn't, the rules' answer is used
 5. **Visualize (Adaption)** charted the adapted dataset.
 6. **Scoring.** `tools/modal_score.py` runs the base model plus the downloaded LoRA on a Modal L4 GPU with vLLM;
    `tools/score.py` scores the replies against the frozen answers.
+7. **Release.** `tools/release_model.py` uploads the adapter and `release/MODEL_CARD.md` to Hugging Face and Kaggle.
 
 Secrets found in real sketches (Wi-Fi passwords, API keys, MQTT logins) were replaced with placeholders before any data
 left the laptop (`tools/scrub.py`).
@@ -82,11 +83,12 @@ left the laptop (`tools/scrub.py`).
 ## Reproduce
 
 ```bash
-python -m venv .venv && .venv/Scripts/pip install pytest modal zstandard pyarrow
-.venv/Scripts/python -m pytest -q                                   # 218 tests
+pip install pytest modal zstandard pyarrow
+python -m pytest -q                                                 # 222 tests
 python -m tools.score rules                                         # the no-AI baseline
 python -m tools.score prompts --out scoring/test_prompts.jsonl      # prompts for a model
-modal run tools/modal_score.py --adapter <checkpoint.tgz> --name run2
+python -m tools.score prompts --split dev --out scoring/dev_prompts.jsonl
+modal run tools/modal_score.py --adapter <checkpoint.tgz> --name run2   # vLLM on a Modal L4
 python -m tools.score replies scoring/replies_run2_test.jsonl --fallback
 ```
 
