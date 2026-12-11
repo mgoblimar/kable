@@ -13,6 +13,7 @@ model's answer against the code.
 | Model | Hugging Face: [`xenix278/Kable-Qwen3.5-2B-LoRA`](https://huggingface.co/xenix278/Kable-Qwen3.5-2B-LoRA) · Kaggle: [`macxenixoblimar/kable`](https://www.kaggle.com/models/macxenixoblimar/kable) |
 | Dataset | Kaggle: [`macxenixoblimar/kable-arduino-sketch-to-wiring`](https://www.kaggle.com/datasets/macxenixoblimar/kable-arduino-sketch-to-wiring) |
 | Model card | [release/MODEL_CARD.md](release/MODEL_CARD.md) |
+| Charts | Adaption Visualize dashboard: [kable.adaptionlabs.app](https://kable.adaptionlabs.app) |
 
 ## Results
 
@@ -66,13 +67,16 @@ disagrees with the code and the rules' answer doesn't, the rules' answer is used
 2. **Generated sketches.** A template generator (`gen/`) writes 11,992 sketches in many coding styles whose answers are
    right by construction, plus 1,182 real training sketches with their pins renumbered. 13,398 training rows in all.
 3. **Adaptive Data (Adaption).** The 13,398 rows went through Adaptive Data, which added a reasoning trace to each row,
-   an answer of its own and a quality checklist, plus 3,000 new sketches. Its own answers used a JSON layout it made up
-   and matched our pins in 58% of rows, so `tools/check_adapted.py` keeps only what can be checked: our answer, with
-   Adaption's reasoning on the 4,755 rows where its pins matched ours exactly and its trace never shows its own layout.
-   The 3,000 new sketches were toy code without checkable answers and were left out.
+   an answer of its own and a quality checklist, plus 3,000 new sketches. Its answers name exactly our GPIOs in 95% of
+   rows (a quarter of them even in Kable JSON). `tools/check_adapted.py` keeps only what can be checked: always our
+   answer, with Adaption's reasoning where its pins match ours exactly and its trace never shows a different answer
+   layout. Run 2 was trained with 4,755 such rows; that check missed pins nested under signal names
+   (`{"pins": {"RS": 33}}`), and the fixed check keeps 7,024. The 3,000 new sketches were toy code without checkable
+   answers and were left out.
 4. **AutoScientist (Adaption).** Run 1 trained Qwen3.5-2B on the plain rows (LoRA r32, 3 epochs, lr 2e-4, win rate
    0.92). Run 2 started from the same settings on the rows with reasoning (win rate 0.83).
-5. **Visualize (Adaption)** charted the adapted dataset.
+5. **Visualize (Adaption)** charted the adapted dataset ([kable.adaptionlabs.app](https://kable.adaptionlabs.app)). Asking it how
+   often Adaption's answers kept our pins is how we found the bug in our own check (95%, not the 58% we first reported).
 6. **Scoring.** `tools/modal_score.py` runs the base model plus the downloaded LoRA on a Modal L4 GPU with vLLM;
    `tools/score.py` scores the replies against the frozen answers.
 7. **Release.** `tools/release_model.py` uploads the adapter and `release/MODEL_CARD.md` to Hugging Face and Kaggle.

@@ -80,10 +80,12 @@ with its GPIOs.
 
 - **Data:** 13,398 rows: 224 real sketches from permissively licensed GitHub repositories, 1,182 of those with their
   pins renumbered, and 11,992 generated sketches whose answers are right by construction. Published as the Kaggle
-  dataset [`macxenixoblimar/kable-arduino-sketch-to-wiring`](https://www.kaggle.com/datasets/macxenixoblimar/kable-arduino-sketch-to-wiring).
-- **Adaptive Data:** added a reasoning trace to each row. Traces were kept on the 4,755 rows where Adaption's own pins
-  matched the checked answer exactly and the trace, with its draft answer removed, never used a different format.
-  Every answer is the checked one.
+  dataset [`macxenixoblimar/kable-arduino-sketch-to-wiring`](https://www.kaggle.com/datasets/macxenixoblimar/kable-arduino-sketch-to-wiring);
+  charts of it from Adaption's Visualize: [kable.adaptionlabs.app](https://kable.adaptionlabs.app).
+- **Adaptive Data:** added a reasoning trace to each row. Every answer is the checked one; a trace was kept where
+  Adaption's own answer named exactly the checked pins (95% of rows) and the trace, with its draft answer removed, never
+  used a different format. This model was trained with traces on 4,755 rows: the check then missed pins nested under
+  signal names, and the fixed check keeps 7,024.
 - **AutoScientist:** LoRA r32, alpha 64, dropout 0, all attention and MLP projections, 3 epochs, lr 2e-4 (cosine, 5%
   warm-up), loss on answers only; best of 1 iteration, win rate 0.83 (target 0.70). Run `cf4a52a0`.
 - **Secrets** (Wi-Fi passwords, API keys, MQTT logins) in real sketches were replaced with placeholders before upload.

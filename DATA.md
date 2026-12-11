@@ -81,9 +81,18 @@ Each row is `{"prompt", "completion"}`. The prompt is a fixed instruction, the b
 Leak check: no row's sketch is within the near-copy threshold of a test or dev sketch; 8 generated rows that were
 (simple blink-style sketches) were removed. No test or dev sketch appears verbatim.
 
+### Adaptive Data reasoning (run 2)
+
+Adaptive Data added a reasoning trace, an answer of its own and a checklist to each of the 13,398 rows, plus 3,000
+sketches of its own. Its answers name exactly our GPIOs in 95.0% of rows; 2.2% add a pin, 0.7% miss one and 2.0% have
+no readable pins. A quarter of them are in Kable JSON, the rest in layouts of its own. `tools/check_adapted.py` keeps
+our answer on every row and adds the trace only where the pins match ours and the trace, with its draft answer cut,
+never shows a different layout. Run 2's file was built when that check read only a value's own key, so it missed pins
+named by signal (`{"pins": {"RS": 33}}`) and kept reasoning on 4,755 rows; the fixed check keeps 7,024.
+
 ## 5. Not used
 
-- Adaption's Adaptive Data, Expand and AutoScientist augmentation rows: they have an AI write or rewrite answers, which
-  would add unchecked pins to answers that must be exact.
+- Answers written or rewritten by Adaption's AI, and the 3,000 sketches it added: nothing has checked their pins, and
+  answers here must be exact.
 - EmbedBench, PCEval and other public sets: not yet checked; possible extra test sets later.
 - `data_private/` (all collected code) is never committed.

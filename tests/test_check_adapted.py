@@ -24,6 +24,14 @@ def test_their_gpios_reads_the_ais_own_layout():
     assert their_gpios("LED on 5", "esp32") is None
 
 
+def test_their_gpios_reads_pins_named_by_signal_under_a_pins_key():
+    kable_layout = json.dumps({"board": "esp32", "parts": [{"type": "lcd1602", "pins": {"RS": "33", "E": "14"}},
+                                                           {"type": "button", "pins": {"OUT": "21"}}]})
+    their_layout = json.dumps([{"part": "LCD 16x2", "pins": {"RS": 33, "D4": 26}}, {"part": "Button", "pin": 21}])
+    assert their_gpios(kable_layout, "esp32") == {"33", "14", "21"}
+    assert their_gpios(their_layout, "esp32") == {"33", "26", "21"}
+
+
 def test_trim_cuts_the_draft_answer_and_the_talk_about_it():
     assert trim_reasoning(TRACE) == ("Let me trace the pins.\n\n`LED_PIN` is 5, written as an output.\n\n"
                                      "`BTN` is 18, read with a pull-up.\n\nSo the parts are:\n1. LED on 5\n2. Button on 18")

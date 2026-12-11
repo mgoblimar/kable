@@ -1,13 +1,14 @@
 """Check what Adaption's Adaptive Data wrote before any of it is trained on.
 
 What its download holds (seen 2026-12-11): our prompt and completion unchanged, plus
-- reasoning_trace: an AI tracing each pin, ending in a draft answer in a JSON layout of its own;
-- enhanced_completion: that AI's answer, in that same layout (it never learned Kable JSON);
+- reasoning_trace: an AI tracing each pin, ending in a draft answer in JSON;
+- enhanced_completion: that AI's answer, a quarter of them in Kable JSON and the rest in layouts of its own;
+  its GPIOs match ours in 95% of rows;
 - checklist_*: grades of the AI's own answer, so of no use here.
 
 Run 2 trains on the same checked answers as run 1. A row gets the AI's reasoning in front of our answer only if
 - the AI's answer names exactly the GPIOs ours does, and
-- the reasoning, with its draft answer cut off, never shows or talks about the AI's own layout.
+- the reasoning, with its draft answer cut off, never shows or talks about a layout other than ours.
 Sketches the AI added are left out: their answers are in the AI's layout and nothing has checked them.
 Rows are written as prompt, completion (our answer) and reasoning_trace (empty when there is none), the columns
 Adaption trains reasoning from.
@@ -45,27 +46,31 @@ def read_prompt(prompt: str) -> tuple[str, str] | None:
     return lines[1].removeprefix("Board: "), sketch
 
 
-def _leaves(value: object, key: str = "") -> Iterator[tuple[str, object]]:
+def _leaves(value: object, path: tuple[str, ...] = ()) -> Iterator[tuple[tuple[str, ...], object]]:
+    """Every plain value with the keys above it, so {"pins": {"RS": 33}} gives (("pins", "rs"), 33)."""
     if isinstance(value, dict):
         for name, inner in value.items():
-            yield from _leaves(inner, str(name))
+            yield from _leaves(inner, (*path, str(name).lower()))
     elif isinstance(value, list):
         for inner in value:
-            yield from _leaves(inner, key)
+            yield from _leaves(inner, path)
     elif isinstance(value, (str, int)) and not isinstance(value, bool):
-        yield key.lower(), value
+        yield path, value
 
 
 def their_gpios(text: str, board: str) -> set[str] | None:
-    """Every GPIO in the AI's own answer layout: values under keys that mention a pin or GPIO."""
+    """Every GPIO in the AI's answer, whatever its layout: values under any key that mentions a pin or GPIO.
+
+    Until 2026-12-11 only a value's own key was looked at, so pins named by signal ({"pins": {"RS": 33}}) were
+    missed and 42% of rows looked wrong when 5% were. Run 2's training file was built with that older check."""
     body = re.sub(r"^```(?:json)?\s*|\s*```$", "", text.strip())
     try:
         data = json.loads(body)
     except (json.JSONDecodeError, RecursionError):
         return None
     found = set()
-    for key, value in _leaves(data):
-        if "gpio" in key or "pin" in key:
+    for path, value in _leaves(data):
+        if any("gpio" in key or "pin" in key for key in path):
             try:
                 found.add(normal_gpio(board, value))
             except SpecError:
