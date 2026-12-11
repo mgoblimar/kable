@@ -3,6 +3,8 @@
     modal run tools/kaggle_upload.py              # creates the dataset as PRIVATE, or adds a new version
     modal run tools/kaggle_upload.py --public     # only after the user has said to make it public
     modal run tools/kaggle_upload.py --check-only # what Kaggle has: status and files
+    modal run tools/kaggle_upload.py --page-only  # update the page (title, description) from README.md; a new
+                                                  # version alone keeps the old description
 
 The Kaggle key stays inside Modal: this script never reads, prints or stores it.
 """
@@ -75,15 +77,30 @@ def run_kaggle(args: list[str]) -> str:
 
 
 @app.function(image=image, secrets=[modal.Secret.from_name("kaggle")], timeout=5 * 60)
+def update_page(description: str) -> str:
+    owner = os.environ.get("KAGGLE_USERNAME") or account_name()
+    folder = Path("/tmp/kable-page")
+    folder.mkdir()
+    (folder / "dataset-metadata.json").write_text(json.dumps(metadata(owner, description)), encoding="utf-8")
+    done = run_kaggle(["datasets", "metadata", "-p", str(folder), "--update", f"{owner}/{SLUG}"])
+    if "error" in done.lower():
+        raise RuntimeError(f"kaggle failed: {done[-1500:]}")
+    return done.strip()[-600:]
+
+
+@app.function(image=image, secrets=[modal.Secret.from_name("kaggle")], timeout=5 * 60)
 def check() -> str:
     ref = f"{os.environ.get('KAGGLE_USERNAME') or account_name()}/{SLUG}"
     return "\n".join(run_kaggle(["datasets", *args, ref]).strip() for args in (["status"], ["files"]))
 
 
 @app.local_entrypoint()
-def main(public: bool = False, check_only: bool = False) -> None:
+def main(public: bool = False, check_only: bool = False, page_only: bool = False) -> None:
     if check_only:
         print(check.remote())
+        return
+    if page_only:
+        print(update_page.remote((FOLDER / "README.md").read_text(encoding="utf-8")))
         return
     files = {name: (FOLDER / name).read_bytes() for name in FILES}
     print(upload.remote(files, public))

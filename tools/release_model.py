@@ -1,12 +1,13 @@
 """Upload the run 2 LoRA adapter to Hugging Face and Kaggle from Modal, always as PRIVATE.
 
-First unpack the AutoScientist download into data_private/release/kable-lora/ (see README), then:
+First unpack the AutoScientist download (a zstd tar, despite its .tgz name) into data_private/release/kable-lora/, then:
 
     modal run tools/release_model.py::hf            # Hugging Face, Modal secret "HF_UPLOAD" (a write token)
     modal run tools/release_model.py::kaggle        # Kaggle, Modal secret "kaggle" (KAGGLE_API_TOKEN)
     modal run tools/release_model.py::check         # read-only: visibility and files on both
+    modal run tools/release_model.py::make_public   # only after the owner has said to
 
-Making either public is left to the owner. The keys stay inside Modal: this script never reads, prints or stores them.
+Uploads are private; make_public is for the owner to run once they have checked both pages. The keys stay inside Modal: this script never reads, prints or stores them.
 """
 from __future__ import annotations
 
@@ -144,6 +145,27 @@ def check_remote() -> str:
     owner = kaggle_owner()
     files = run_kaggle(["models", "instances", "versions", "files", f"{owner}/{KAGGLE_MODEL}/{KAGGLE_VARIATION}/1"])
     return f"{hf}\nKaggle {owner}/{KAGGLE_MODEL}: private={kaggle_is_private(owner)}\n{files.strip()[-1500:]}"
+
+
+@app.function(image=image, secrets=[modal.Secret.from_name(HF_SECRET), modal.Secret.from_name("kaggle")],
+              timeout=5 * 60)
+def make_public_remote() -> str:
+    """Only after the owner has checked both pages and said to. Returns the visibility read back afterwards."""
+    api, repo = hf_api()
+    api.update_repo_settings(repo, private=False, repo_type="model")
+    owner = kaggle_owner()
+    folder = Path("/tmp/kable-meta")
+    kaggle_is_private(owner)                       # leaves the current model-metadata.json in folder
+    meta = {**json.loads((folder / "model-metadata.json").read_text(encoding="utf-8")), "isPrivate": False}
+    (folder / "model-metadata.json").write_text(json.dumps(meta), encoding="utf-8")
+    out = run_kaggle(["models", "update", "-p", str(folder)])
+    return (f"HF {repo}: private={api.model_info(repo).private}\n"
+            f"Kaggle {owner}/{KAGGLE_MODEL}: private={kaggle_is_private(owner)} ({out.strip()[-200:]})")
+
+
+@app.local_entrypoint()
+def make_public() -> None:
+    print(make_public_remote.remote())
 
 
 def local_files() -> dict[str, bytes]:
